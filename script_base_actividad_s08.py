@@ -1,7 +1,8 @@
 # DECLARACIÓN DE USO DE IA
-# Herramienta: ...
-# Para qué la usé: ...
-# Qué cambié o rechacé, y por qué: ...
+# Herramienta: Gemini
+# Para qué la usé: lo he usado para buscar el comando de instalación para ucimlrepo porque no me funcionaba correctamente. La usé para cuando no sabía como llenar un metodo sin completar
+# y lo comparaba con el cuaderno de Google Colab del profesor y no sabía como proceder, le pasaba el metodo del Google colab para que me lo explicase, entenderlo y poder implementar corractemente la funcion
+# Qué cambié o rechacé, y por qué: Cuando no entendía algo y le pedia explicaciones o completar una parte que yo tenia mal, rechazaba codigo que no entendia o que yo veía que no tuviese sentido.
 # Si no la usé: "No he usado IA en esta entrega."
 
 """
@@ -23,8 +24,8 @@ Unidad de análisis: una mezcla de hormigón con ocho características (kg/m³ y
 Variable objetivo y unidad: resistencia a compresión (MPa).
 Características y su unidad: cemento, escoria de alto horno, ceniza volante, agua, superplastificante, árido grueso, árido fino (kg/m³) y edad (días).
 Momento de predicción: antes de ensayar la mezcla en laboratorio.
-Exclusiones y motivo: no se incluyen mezclas con características fuera del rango de validación.
-Uso permitido de la predicción: estimación de la resistencia para planificación y diseño.
+Exclusiones y motivo: mezclas con componentes no contemplados en las ocho variables del dataset o con valores fuera del rango.
+Uso permitido de la predicción: orientación y priorización de qué hormigón conviene fabricar antes y ensayar primero en laboratorio.
 Uso que no puede justificarse: uso para tomar decisiones críticas sin validación experimental.
 """
 
@@ -156,19 +157,33 @@ age_column = feature_names[7]
 #   - age_column frente a la resistencia.
 # Rotula los ejes con la variable y su unidad. No añadas rectas ni métricas.
 
+# Creamos una figura con 1 fila y 2 columnas de graficos (axes[0] es el izquierdo y axes[1] el derecho)
 fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
-# ... (completa los dos gráficos en axes[0] y axes[1])
+
+# Grafico 1 - Cemento frente a resistencia (solo entrenamiento)
+axes[0].scatter(X_train[cement_column], y_train, alpha=0.6) # Dibujamos los puntos
+# Indicamos los nombres de las variables en los ejes con su unidad
+axes[0].set_xlabel(f"{cement_column} (kg/m3)") 
+axes[0].set_ylabel(f"{target_name} (MPa)")
+axes[0].set_title("Resistencia vs. Cemento (entrenamiento)")
+
+# Grafico 2 - Edad frente a resistencia (solo entrenamiento)
+axes[1].scatter(X_train[age_column], y_train, alpha=0.6)
+axes[1].set_xlabel(f"{age_column} (días)")
+axes[1].set_ylabel(f"{target_name} (MPa)")
+axes[1].set_title("Resistencia vs. Edad (entrenamiento)")
+
 plt.tight_layout()
 plt.show()
 
 # VALORACIÓN INICIAL (indicios, no pruebas). Completa cada línea:
-# Forma de la relación con el cemento: ...
-# Forma de la relación con la edad: ...
-# Dispersión a lo largo del rango: ...
-# Aditividad (dos variables que podrían actuar conjuntamente): ...
-# Independencia de las filas (qué sabemos de su procedencia): ...
-# Ausencia de dependencia exacta entre características: ...
-# ¿Es razonable intentar una regresión lineal como primer modelo?: ...
+# Forma de la relación con el cemento: en la nube de puntos de entrenamiento se aprecia un indicio de tendencia creciente a medida de que ayumenta el cemento , aunque los puntos se van dispersando bastante verticalmente.
+# Forma de la relación con la edad: en la nube de puntos de entrenamiento podemos ver un indicio de subida en los primeros rangos de dias con bastantes puntos agrupados, pero luego en dias mas lejanos, podemos observar menos puntos.
+# Dispersión a lo largo del rango: podemos observar que las dispersiones cada vez son mas amplias segun las zonas de los ejes que estemos observando.
+# Aditividad (dos variables que podrían actuar conjuntamente): teniendo estos dos graficos que actuan como variables frente a la objetivo de forma independiente en este caso, no podemos comprobar si dos variables pueden actuar conjuntamente.
+# Independencia de las filas (qué sabemos de su procedencia): sabemos que estamos trabajando con datos de entrenamiento y los nombres de las variables con sus unidades. En cuanto a su procedencia no la sabemos en este bloque.
+# Ausencia de dependencia exacta entre características: No podemos observar actualmente una dependencia entre características ya que solo estamos trabajando con dos variables frente a la resistencia en este bloque.
+# ¿Es razonable intentar una regresión lineal como primer modelo?: Pienso que se podría usar como punto de partida estas dos nubes de puntos para poder avanzar paso a paso en la regresión.
 
 
 # ---------------------------------------------------------------------------
@@ -177,13 +192,19 @@ plt.show()
 # Ajusta `model` solo con entrenamiento. Después imprime el intercepto y una
 # tabla con cada característica y su coeficiente.
 
-...  # model.fit(...)
+model.fit(X_train, y_train)
 
 regression = model.named_steps["regression"]
-coefficient_table = ...  # pd.DataFrame con columnas "feature" y "coefficient"
+coefficient_table = pd.DataFrame(
+    {
+        "feature" : feature_names,
+        "coefficient" : regression.coef_,
+    }
+)  # pd.DataFrame con columnas "feature" y "coefficient"
 
 print("\nMODELO DE REGRESIÓN LINEAL MÚLTIPLE")
-# ... (imprime el intercepto y coefficient_table)
+print(f"Intercepto: {regression.intercept_:.4f} MPa")
+print(coefficient_table.to_string(index = False))
 
 
 # ---------------------------------------------------------------------------
@@ -194,9 +215,9 @@ print("\nMODELO DE REGRESIÓN LINEAL MÚLTIPLE")
 # unidad y el cambio asociado en la predicción en MPa. Explica después por qué
 # no demuestran un efecto causal.
 #
-# Coeficiente 1: ...
-# Coeficiente 2: ...
-# Por qué no prueban causalidad: ...
+# Coeficiente 1: en Water, si mantenemos iguales las demas características, aumentar 1 kg/m3 se asocia con un cambio de -0.1259 Mpa en la resistencia predicha.
+# Coeficiente 2: en Cement, si mantenemos iguales las demás característiccas, aumentar 1 kg/m3 se asocia con un cambio de +0.1141 MPa en la resistencia predicha
+# Por qué no prueban causalidad: estos valores muestran cómo se asocian las variables en la ecuación ajustada con los datos de entrenamiento, pero no prueban causalidad porque en las mezclas reales las variables interactúan (como la relación agua/cemento) y el modelo lineal es solo una aproximación numérica sobre registros de ensayos, no una prueba experimental
 
 
 # ---------------------------------------------------------------------------
@@ -208,16 +229,36 @@ print("\nMODELO DE REGRESIÓN LINEAL MÚLTIPLE")
 # 3. Calcula MAE, RMSE y R² del modelo y del baseline sobre validación.
 # 4. Muestra una tabla comparativa rotulada.
 
-baseline_validation_predictions = ...
-model_validation_predictions = ...
+baseline_validation_predictions = np.full(
+    shape = len(X_validation), fill_value = y_train.mean(),
+)
 
-# ... (cálculo de métricas y tabla comparativa)
+model_validation_predictions = model.predict(X_validation)
+mae = mean_absolute_error(y_validation, baseline_validation_predictions)
+rmse = np.sqrt(mean_squared_error(y_validation, baseline_validation_predictions))
+r2 = r2_score(y_validation, baseline_validation_predictions)
+
+model_mae = mean_absolute_error(y_validation, model_validation_predictions)
+model_rmse = np.sqrt(mean_squared_error(y_validation, model_validation_predictions))
+model_r2 = r2_score(y_validation, model_validation_predictions)
+
+tabla_metricas = pd.DataFrame(
+    {
+        "modelo" : ["Baseline (media y_train)", "Modelo (regresión lineal)"],
+        "MAE (MPa)" : [mae, model_mae],
+        "RMSE (MPa)" : [rmse, model_rmse],
+        "R2" : [r2, model_r2]
+    }
+)
+
+print("\nTABLA COMPARATIVA ROTULADA")
+print(tabla_metricas.to_string(index = False))
 
 # INTERPRETACIÓN DE LAS MÉTRICAS. Completa cada línea:
-# ¿Supera el modelo al baseline?: ...
-# Qué dice el MAE, en MPa: ...
-# Qué añade el RMSE frente al MAE: ...
-# Qué dice el R² y qué no dice: ...
+# ¿Supera el modelo al baseline?: si lo supera, porque podemos ver que reduce el MAE de 14.15 a 8.61 MPa, reduce también el RMSE de 17.46 a 10.68 MPa y finalmente reduce el R2 de -0.000166 a 0.6256.
+# Qué dice el MAE, en MPa: de media el modelo se equivoca en unos 8.61 MPa respecto al valor real de validacion, osea, frente a 14.14 MPa del baseline.
+# Qué añade el RMSE frente al MAE: podemos ver que RMSE también va en MPa, pero castiga mas los errores grandes al elevarlos al cuadrado, y al ser mayor que el MAE nos indica que hay errorees grandes que suben el promedio.
+# Qué dice el R² y qué no dice: el R al cuadrado de 0.625 nos indica cuánto mejora el modelo en error cuadratico frente a predecir la media, pero no nos dice el error en MPa por ejemplo.
 
 
 # ---------------------------------------------------------------------------
@@ -226,14 +267,20 @@ model_validation_predictions = ...
 # Calcula los residuos de validación (observado menos predicho) y represéntalos
 # frente a la predicción, con una línea horizontal en cero y los ejes rotulados.
 
-validation_residuals = ...
+validation_residuals = y_validation - model_validation_predictions
 
-# ... (gráfico de residuos)
+plt.figure(figsize = (7, 4.5)) # (gráfico de residuos)
+plt.scatter(model_validation_predictions, validation_residuals, alpha = 0.6)
+plt.xlabel(f"Predicción de {target_name} (MPa)")
+plt.ylabel("Residuo: observado - predicho (MPa)")
+plt.title("Residuos frente a predicción (validación)")
+plt.tight_layout()
+plt.show()
 
 # LECTURA DE LOS RESIDUOS. Completa cada línea:
-# Patrón observado (sin patrón aparente, curvatura o abanico): ...
-# Qué podría indicar (hipótesis prudente): ...
-# Con qué criterio de linealidad se relaciona: ...
+# Patrón observado (sin patrón aparente, curvatura o abanico): podemos observar que tiene un patrón de abanico, osea, la dispersión creece con la predicción
+# Qué podría indicar (hipótesis prudente): puede indicar que el error no se reparte de formas iguales en todo el rango de predicciones y que quedan relaciones no lineales sin recoger por la recta.
+# Con qué criterio de linealidad se relaciona: con si los errores mantienen una dispersión parecida en todo el rango y con si la relación sigue una forma lineal o deja interacciones sin capturar.
 
 
 # ---------------------------------------------------------------------------
